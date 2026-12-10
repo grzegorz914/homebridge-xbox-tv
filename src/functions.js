@@ -2,6 +2,9 @@ import { promises as fsPromises } from 'fs';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import { DiacriticsMap } from './constants.js';
+
+// Writes to the same file wait for each other, shared by all instances of Functions
+const writeQueues = new Map();
 const execAsync = promisify(exec);
 
 class Functions {
@@ -11,7 +14,21 @@ class Functions {
     async saveData(path, data, stringify = true) {
         try {
             data = stringify ? JSON.stringify(data, null, 2) : data;
-            await fsPromises.writeFile(path, data);
+
+            // Messages from the device can come at the same time, parallel writes of one file mix their content,
+            // so the writes are queued and each one goes to a temporary file that replaces the file when it is complete
+            const previous = writeQueues.get(path) ?? Promise.resolve();
+            const current = previous.catch(() => { }).then(async () => {
+                const tempPath = `${path}.tmp`;
+                await fsPromises.writeFile(tempPath, data);
+                await fsPromises.rename(tempPath, path);
+            });
+            writeQueues.set(path, current);
+            try {
+                await current;
+            } finally {
+                if (writeQueues.get(path) === current) writeQueues.delete(path);
+            }
             return true;
         } catch (error) {
             throw new Error(`Save data error: ${error}`);
