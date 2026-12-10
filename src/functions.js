@@ -1,10 +1,35 @@
 import { promises as fsPromises } from 'fs';
+import { dirname as pathDirname, resolve as pathResolve } from 'path';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import { DiacriticsMap } from './constants.js';
 
 // Writes to the same file wait for each other, shared by all instances of Functions
 const writeQueues = new Map();
+
+const queueWrite = async (path, task) => {
+    const previous = writeQueues.get(path) ?? Promise.resolve();
+    const current = previous.catch(() => { }).then(task);
+    writeQueues.set(path, current);
+    try {
+        await current;
+    } finally {
+        if (writeQueues.get(path) === current) writeQueues.delete(path);
+    }
+};
+
+// A file can be a symlink (e.g. moved to a RAM disk), the file it points to is written so the link stays
+const resolveTarget = async (path) => {
+    try {
+        return await fsPromises.realpath(path);
+    } catch {
+        try {
+            return pathResolve(pathDirname(path), await fsPromises.readlink(path));
+        } catch {
+            return path;
+        }
+    }
+};
 const execAsync = promisify(exec);
 
 class Functions {
@@ -17,18 +42,12 @@ class Functions {
 
             // Messages from the device can come at the same time, parallel writes of one file mix their content,
             // so the writes are queued and each one goes to a temporary file that replaces the file when it is complete
-            const previous = writeQueues.get(path) ?? Promise.resolve();
-            const current = previous.catch(() => { }).then(async () => {
-                const tempPath = `${path}.tmp`;
+            await queueWrite(path, async () => {
+                const targetPath = await resolveTarget(path);
+                const tempPath = `${targetPath}.tmp`;
                 await fsPromises.writeFile(tempPath, data);
-                await fsPromises.rename(tempPath, path);
+                await fsPromises.rename(tempPath, targetPath);
             });
-            writeQueues.set(path, current);
-            try {
-                await current;
-            } finally {
-                if (writeQueues.get(path) === current) writeQueues.delete(path);
-            }
             return true;
         } catch (error) {
             throw new Error(`Save data error: ${error}`);
