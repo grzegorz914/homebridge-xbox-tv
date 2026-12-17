@@ -1,7 +1,7 @@
 {
   "displayName": "Xbox TV",
   "name": "homebridge-xbox-tv",
-  "version": "4.4.5",
+  "version": "4.4.6",
   "description": "Homebridge plugin to control Xbox game consoles.",
   "license": "MIT",
   "author": "grzegorz914",
@@ -33,15 +33,15 @@
   ],
   "engines": {
     "homebridge": "^1.8.0 || ^2.0.0",
-    "node": "^20 || ^22 || ^24 || ^25 || ^26"
+    "node": "^22.12.0 || ^24 || ^25 || ^26"
   },
   "dependencies": {
-    "@homebridge/plugin-ui-utils": "^2.3.0",
-    "mqtt": "^5.16.1",
-    "hex-to-binary": "^1.0.1",
-    "uuid": "^14.0.3",
+    "@homebridge/plugin-ui-utils": "^2.3.1",
+    "axios": "^1.22.0",
     "express": "^5.3.0",
-    "axios": "^1.21.1"
+    "hex-to-binary": "^1.0.1",
+    "mqtt": "^5.18.0",
+    "uuid": "^14.0.3"
   },
   "keywords": [
     "homebridge",
